@@ -4,6 +4,7 @@ name: Try the package
 on:
   push:
     branches: [try-package-1.5.0]
+    paths: [smoke.py]
 
 permissions:
   contents: read

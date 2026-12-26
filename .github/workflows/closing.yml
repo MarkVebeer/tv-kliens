@@ -1,0 +1,34 @@
+# Temporary: how long the app takes to end, 1.4.1 against 1.5.0.
+name: Time the end
+
+on:
+  push:
+    branches: [try-package-1.5.0]
+    paths: [closing.py]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  closing:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [1.4.1, 1.5.0]
+        try: [1, 2, 3]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          Set-DisplayResolution -Width 1280 -Height 720 -Force
+          if ('${{ matrix.version }}' -eq '1.5.0') { gh run download 51941224163 --repo $env:GITHUB_REPOSITORY --name installer --dir setup }
+          else { gh release download v1.4.1 --repo $env:GITHUB_REPOSITORY --pattern '*-setup.exe' --dir setup }
+          if ($LASTEXITCODE) { throw 'no installer' }
+          (Get-FileHash setup\*.exe).Hash
+      - run: |
+          $keys = if ('${{ matrix.version }}' -eq '1.5.0') { 'right','down','down','down','ok' } else { 'down','up','up','ok' }
+          python closing.py (Get-Item setup\*.exe).FullName @keys
