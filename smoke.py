@@ -5,6 +5,7 @@ python smoke.py PART NEW OLD NEW_SUM OLD_SUM"""
 import ctypes, hashlib, os, re, subprocess, sys, time, winreg
 from PIL import ImageGrab
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 PART, NEW, OLD, NEW_SUM, OLD_SUM = sys.argv[1:6]
 APP = os.path.expandvars(r"%LOCALAPPDATA%\Programs\BeaverTV")
 EXE = APP + r"\BeaverTV.exe"
@@ -45,6 +46,13 @@ def read(p):
         return ""
 
 
+def eventually(f, seconds=8):
+    end = time.time() + seconds
+    while not f() and time.time() < end:
+        time.sleep(0.2)
+    return f()
+
+
 def conf(key):
     m = re.search(rf"^{key} = (.*)$", read(CONF), re.M)
     return m and m[1].strip()
@@ -76,7 +84,7 @@ def front():
         time.sleep(0.4)
 
 
-def k(names, wait=0.45):
+def k(names, wait=0.9):
     front()
     for n in names.split():
         raw(VK[n])
@@ -133,9 +141,9 @@ def install(what, file, version):
 def leave():
     """Menu, down the right column to the power row: that is Exit."""
     k("menu right down down down")
-    shot("exit-selected")
+    shot("exit-selected", 2)
     k("ok")
-    for _ in range(20):
+    for _ in range(30):
         time.sleep(0.5)
         if not count("BeaverTV.exe") and not count("mpv.exe"):
             break
@@ -148,15 +156,15 @@ def menu():
     shot("quick-menu")
     seen = []
     for _ in range(3):
-        k("ok")
+        k("ok", 1.8)
         seen.append(conf("upscaling"))
     check("Upscaling: OK takes the next of three values and saves", len(set(seen)) == 3, seen)
     k("right ok")
-    check("Match frame rate on", conf("match_frame_rate") == "on", conf("match_frame_rate"))
+    check("Match frame rate on", eventually(lambda: conf("match_frame_rate") == "on"), conf("match_frame_rate"))
     k("down ok")
-    check("Dim when idle: 5 to 15", conf("dim_minutes") == "15", conf("dim_minutes"))
+    check("Dim when idle: 5 to 15", eventually(lambda: conf("dim_minutes") == "15"), conf("dim_minutes"))
     k("left ok")
-    check("Audio passthrough on", conf("audio_passthrough") == "on", conf("audio_passthrough"))
+    check("Audio passthrough on", eventually(lambda: conf("audio_passthrough") == "on"), conf("audio_passthrough"))
     shot("quick-menu-changed")
     k("down ok")
     shot("phone-remote", 1.5)
@@ -168,13 +176,13 @@ def menu():
     shot("settings-start")
     k("right ok")
     shot("settings-start-with-windows")
-    check("Start with Windows on", EXE.lower() in str(reg(RUN, "BeaverTV")).lower(), reg(RUN, "BeaverTV"))
+    check("Start with Windows on", eventually(lambda: EXE.lower() in str(reg(RUN, "BeaverTV")).lower()), reg(RUN, "BeaverTV"))
     k("ok")
-    check("Start with Windows off", reg(RUN, "BeaverTV") is None)
+    check("Start with Windows off", eventually(lambda: reg(RUN, "BeaverTV") is None))
     k("down ok")
-    check("Open at start: YouTube", conf("open_at") == "YouTube", conf("open_at"))
+    check("Open at start: YouTube", eventually(lambda: conf("open_at") == "YouTube"), conf("open_at"))
     k("left")
-    check("Left: Home again", conf("open_at") == "Home", conf("open_at"))
+    check("Left: Home again", eventually(lambda: conf("open_at") == "Home"), conf("open_at"))
     k("back down")
     shot("settings-phone")
     k("down right ok")
@@ -246,7 +254,7 @@ def rollback():
     k("back")
     saved = read(CONF)
     print(saved)
-    check("a changed setting is saved", conf("match_frame_rate") == "on")
+    check("a changed setting is saved", eventually(lambda: conf("match_frame_rate") == "on"))
     leave()
     install("rollback: 1.4.1 over 1.5.0", OLD, "1.4.1")
     start("1.4.1")
