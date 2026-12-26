@@ -1,0 +1,52 @@
+# Temporary: tries the finished installer of a Release run. Deleted after it.
+name: Try the package
+
+on:
+  push:
+    branches: [try-package-1.5.0]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [menu, jellyfin, others, rollback]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEMO: ${{ github.workspace }}\demo
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the packages and a film
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          gh run download 51941224163 --repo $env:GITHUB_REPOSITORY --name installer --dir new
+          if ($LASTEXITCODE) { throw 'no installer' }
+          gh release download v1.4.1 --repo $env:GITHUB_REPOSITORY --pattern '*-setup.exe' --dir old
+          if ($LASTEXITCODE) { throw 'no 1.4.1' }
+          python -m pip install --quiet pillow imageio-ffmpeg
+          New-Item demo -ItemType Directory | Out-Null
+          Set-Content demo\mode approve
+          $ffmpeg = python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+          & $ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=24 -f lavfi -i anullsrc=r=48000:cl=stereo -t 300 -pix_fmt yuv420p -c:v libx264 -preset ultrafast -c:a aac demo\film.mkv
+          (Get-Item demo\film.mkv).Length
+      - name: Walk through it
+        run: |
+          $server = Start-Process python tools\demo\jellyfin.py -PassThru -NoNewWindow
+          python smoke.py ${{ matrix.part }} (Get-Item new\*-setup.exe).FullName (Get-Item old\*-setup.exe).FullName 7f83017af73fb494d0d94de3be8041480c736aafefd856c56c26973d1054adf2 bdee8955807a58b1d935e79c8f41ec48a06d9c6e71f785f6da822748293fe3b8
+          $code = $LASTEXITCODE
+          Stop-Process $server.Id
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.part }}
+          path: |
+            shots
+            demo/jellyfin.log
+          retention-days: 3
