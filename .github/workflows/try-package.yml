@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [menu, jellyfin, others, rollback]
+        part: [menu, settings, library, jellyfin, others, rollback]
     env:
       GH_TOKEN: ${{ github.token }}
       DEMO: ${{ github.workspace }}\demo

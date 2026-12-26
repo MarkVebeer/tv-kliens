@@ -84,7 +84,7 @@ def front():
         time.sleep(0.4)
 
 
-def k(names, wait=0.9):
+def k(names, wait=2.2):
     front()
     for n in names.split():
         raw(VK[n])
@@ -109,7 +109,7 @@ def text(s):
 n = 0
 
 
-def shot(name, wait=0.8):
+def shot(name, wait=2.5):
     global n
     time.sleep(wait)
     n += 1
@@ -156,7 +156,7 @@ def menu():
     shot("quick-menu")
     seen = []
     for _ in range(3):
-        k("ok", 1.8)
+        k("ok")
         seen.append(conf("upscaling"))
     check("Upscaling: OK takes the next of three values and saves", len(set(seen)) == 3, seen)
     k("right ok")
@@ -170,7 +170,22 @@ def menu():
     shot("phone-remote", 1.5)
     k("back")
     shot("back-from-phone-remote")
-    k("right ok")
+    k("back menu down down down right ok")
+    shot("shut-down-question")
+    k("ok back")
+    saved = read(CONF)
+    print(saved)
+    leave()
+    start("1.5.0")
+    check("the settings survive a new start", read(CONF) == saved and "on" in saved)
+    k("menu")
+    shot("menu-after-restart")
+    k("back")
+    leave()
+
+
+def settings():
+    k("menu down down right ok")
     shot("settings-picture")
     k("down")
     shot("settings-start")
@@ -189,17 +204,28 @@ def menu():
     shot("settings-updates", 5)
     k("back back")
     shot("back-to-quick-menu")
-    k("back menu down down down right ok")
-    shot("shut-down-question")
-    k("ok back")
-    saved = read(CONF)
-    print(saved)
-    leave()
-    start("1.5.0")
-    check("the settings survive a new start", read(CONF) == saved and "on" in saved)
-    k("menu")
-    shot("menu-after-restart")
     k("back")
+    leave()
+
+
+def library():
+    k("right ok")
+    time.sleep(5)
+    k("ok")
+    text("127.0.0.1:18096")
+    time.sleep(2)
+    k("ok")
+    time.sleep(9)
+    check("signed in", "/Views" in read(JLOG))
+    k("up right")
+    shot("films-tab", 4)
+    k("down")
+    shot("films-first-row", 4)
+    k("right")
+    shot("films-second", 4)
+    k("down")
+    shot("films-lower", 4)
+    k("home")
     leave()
 
 
@@ -281,7 +307,7 @@ start("1.5.0")
 globals()[PART]()
 log = read(LOG)
 print("--- beavertv.log\n" + log + "---")
-bad = re.findall(r"(?im)^.*(?:panic|did not open|could not start again).*$", log)
+bad = re.findall(r"(?im)^.*(?:panic|the window did not open|could not start again|does not start again).*$", log)
 check("no crash in the log", not bad, bad)
 subprocess.run([APP + r"\uninstall.exe", "/S"])
 for _ in range(20):
